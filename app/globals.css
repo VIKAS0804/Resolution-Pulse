@@ -1,0 +1,72 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+* {
+  box-sizing: border-box;
+  padding: 0;
+  margin: 0;
+}
+
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+  background-color: #0a0a0f;
+  color: #e2e8f0;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0a0a0f; }
+::-webkit-scrollbar-thumb { background: #1e1e2e; border-radius: 3px; }
+
+/* ── Animations ── */
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 10px rgba(124, 58, 237, 0.3); }
+  50%       { box-shadow: 0 0 25px rgba(124, 58, 237, 0.7); }
+}
+
+@keyframes celebration {
+  0%   { transform: scale(0.5); opacity: 0; }
+  60%  { transform: scale(1.2); opacity: 1; }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translateY(20px); opacity: 0; }
+  to   { transform: translateY(0);    opacity: 1; }
+}
+
+@keyframes nudgePulse {
+  0%, 100% { border-color: rgba(239, 68, 68, 0.5); }
+  50%      { border-color: rgba(239, 68, 68, 1);   }
+}
+
+@keyframes confettiFall {
+  from { transform: translateY(0)     rotate(0deg);   opacity: 1; }
+  to   { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes popIn {
+  0%   { transform: scale(0.8); opacity: 0; }
+  70%  { transform: scale(1.05); }
+  100% { transform: scale(1);   opacity: 1; }
+}
+
+/* ── Utility classes ── */
+.pulse-glow   { animation: pulseGlow   2s   infinite; }
+.slide-up     { animation: slideUp     0.4s ease forwards; }
+.nudge-pulse  { animation: nudgePulse  1.5s infinite; }
+.celebrate    { animation: celebration 0.6s ease forwards; }
+.fade-in      { animation: fadeIn      0.3s ease forwards; }
+.pop-in       { animation: popIn       0.4s ease forwards; }
