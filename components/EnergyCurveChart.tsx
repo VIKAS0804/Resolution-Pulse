@@ -1,27 +1,28 @@
 'use client'
 
-// ─────────────────────────────────────────────
-// ENERGY CURVE CHART COMPONENT
-// Renders the hourly energy/hormone curve using SVG.
-// No external chart library needed — pure SVG for speed.
-//
-// Data Scientist: enrich mockHormoneData in data/mockBioData.ts
-// to make this chart more accurate.
-// ─────────────────────────────────────────────
+// =============================================================================
+// FILE: components/EnergyCurveChart.tsx
+// PURPOSE: SVG energy curve chart — derived from Apple Health sleep data.
+// DATA SOURCE: Apple Health ONLY via deriveEnergyFromSleep()
+// No Clair Health. No mockHormoneData. See data/appleHealthData.ts.
+// =============================================================================
 
-import { mockHormoneData } from '../data/mockBioData'
+import { mockLastNightSleep, deriveEnergyFromSleep, getEnergyWindowsForDay } from '../data/appleHealthData'
 
 interface Props {
   currentHour?: number
 }
 
 export default function EnergyCurveChart({ currentHour = new Date().getHours() }: Props) {
-  const data = mockHormoneData.filter(d => d.hour >= 6 && d.hour <= 23)
+  // Derive energy curve from Apple Health sleep data (not Clair)
+  const allData = deriveEnergyFromSleep(mockLastNightSleep)
+  const data = allData.filter(d => d.hour >= 6 && d.hour <= 23)
+  const windows = getEnergyWindowsForDay(mockLastNightSleep)
+
   const width = 600
   const height = 120
   const paddingX = 10
   const paddingY = 10
-
   const minHour = 6
   const maxHour = 23
 
@@ -29,45 +30,55 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
     return paddingX + ((hour - minHour) / (maxHour - minHour)) * (width - paddingX * 2)
   }
 
-  function yForEnergy(energy: number) {
-    return height - paddingY - (energy / 100) * (height - paddingY * 2)
+  function yForValue(value: number) {
+    return height - paddingY - (value / 100) * (height - paddingY * 2)
   }
 
-  // Build SVG path for energy curve
+  // Energy line path
   const energyPath = data.map((d, i) =>
-    `${i === 0 ? 'M' : 'L'} ${xForHour(d.hour)} ${yForEnergy(d.energyLevel)}`
+    `${i === 0 ? 'M' : 'L'} ${xForHour(d.hour)} ${yForValue(d.energyLevel)}`
   ).join(' ')
 
-  // Fill path (area under curve)
+  // Focus line path
+  const focusPath = data.map((d, i) =>
+    `${i === 0 ? 'M' : 'L'} ${xForHour(d.hour)} ${yForValue(d.focusCapacity)}`
+  ).join(' ')
+
+  // Fill area under energy curve
   const fillPath = energyPath +
     ` L ${xForHour(data[data.length - 1].hour)} ${height - paddingY}` +
     ` L ${xForHour(data[0].hour)} ${height - paddingY} Z`
 
-  // Focus path
-  const focusPath = data.map((d, i) =>
-    `${i === 0 ? 'M' : 'L'} ${xForHour(d.hour)} ${yForEnergy(d.focus)}`
-  ).join(' ')
-
   const currentX = xForHour(Math.min(Math.max(currentHour, minHour), maxHour))
   const currentData = data.find(d => d.hour === currentHour) ?? data[3]
 
-  // Hour labels to show
   const hourLabels = [6, 9, 12, 15, 18, 21]
 
-  // Energy window zones
-  const zones = [
-    { start: 9, end: 11, label: 'PEAK', color: 'rgba(16,185,129,0.08)' },
-    { start: 13, end: 15, label: 'DIP', color: 'rgba(239,68,68,0.08)' },
-    { start: 16, end: 18, label: 'CREATIVE', color: 'rgba(124,58,237,0.08)' },
-  ]
+  // Named zones from Apple Health energy windows
+  const zones = windows
+    .filter(w => w.name !== 'PROTECT FOR SLEEP' && w.name !== 'MORNING RAMP' && w.startHour >= 6)
+    .map(w => ({
+      start: w.startHour,
+      end: Math.min(w.endHour, 23),
+      label: w.name === 'PEAK FOCUS' ? 'PEAK' : w.name === 'LOW ENERGY' ? 'DIP' : w.name === 'CREATIVE WINDOW' ? 'CREATIVE' : '',
+      color: w.name === 'PEAK FOCUS' ? 'rgba(16,185,129,0.08)' : w.name === 'LOW ENERGY' ? 'rgba(239,68,68,0.08)' : w.name === 'CREATIVE WINDOW' ? 'rgba(124,58,237,0.08)' : 'transparent',
+    }))
+    .filter(z => z.label)
 
   return (
     <div className="bg-pulse-card border border-pulse-border rounded-2xl p-5">
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs text-pulse-muted uppercase tracking-wider">Energy Curve — Today</p>
+        <div>
+          <p className="text-xs text-pulse-muted uppercase tracking-wider">Energy Curve — Apple Health</p>
+          <p className="text-xs text-pulse-muted mt-0.5">Derived from sleep score, HRV & deep sleep %</p>
+        </div>
         <div className="flex items-center gap-3 text-xs text-pulse-muted">
-          <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-pulse-green inline-block" /> Energy</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-pulse-accentLight inline-block opacity-60" /> Focus</span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-0.5 bg-pulse-green inline-block" /> Energy
+          </span>
+          <span className="flex items-center gap-1">
+            <span className="w-3 h-0.5 bg-pulse-accentLight opacity-60 inline-block" /> Focus
+          </span>
         </div>
       </div>
 
@@ -88,11 +99,11 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
           {/* Zone labels */}
           {zones.map(zone => (
             <text
-              key={zone.label + 'label'}
+              key={zone.label + '_label'}
               x={(xForHour(zone.start) + xForHour(zone.end)) / 2}
               y={paddingY + 10}
               textAnchor="middle"
-              fill="rgba(100,116,139,0.7)"
+              fill="rgba(100,116,139,0.8)"
               fontSize="8"
               fontWeight="600"
             >
@@ -104,7 +115,7 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
           <path d={fillPath} fill="rgba(16,185,129,0.06)" />
 
           {/* Focus line */}
-          <path d={focusPath} fill="none" stroke="rgba(167,139,250,0.4)" strokeWidth="1.5" strokeDasharray="4,3" />
+          <path d={focusPath} fill="none" stroke="rgba(167,139,250,0.5)" strokeWidth="1.5" strokeDasharray="4,3" />
 
           {/* Energy line */}
           <path d={energyPath} fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -114,13 +125,13 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
             <circle
               key={d.hour}
               cx={xForHour(d.hour)}
-              cy={yForEnergy(d.energyLevel)}
-              r="2"
+              cy={yForValue(d.energyLevel)}
+              r="2.5"
               fill={d.energyLevel > 70 ? '#10b981' : d.energyLevel > 40 ? '#f59e0b' : '#ef4444'}
             />
           ))}
 
-          {/* Current time line */}
+          {/* Current time indicator */}
           {currentHour >= minHour && currentHour <= maxHour && (
             <>
               <line
@@ -128,8 +139,14 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
                 x2={currentX} y2={height - paddingY}
                 stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="3,2"
               />
-              <circle cx={currentX} cy={yForEnergy(currentData.energyLevel)} r="5" fill="#7c3aed" />
-              <text x={currentX + 6} y={yForEnergy(currentData.energyLevel) - 4} fill="#a78bfa" fontSize="9" fontWeight="700">
+              <circle cx={currentX} cy={yForValue(currentData.energyLevel)} r="5" fill="#7c3aed" />
+              <text
+                x={currentX + 7}
+                y={yForValue(currentData.energyLevel) - 4}
+                fill="#a78bfa"
+                fontSize="9"
+                fontWeight="700"
+              >
                 NOW {currentData.energyLevel}%
               </text>
             </>
@@ -144,14 +161,11 @@ export default function EnergyCurveChart({ currentHour = new Date().getHours() }
         </svg>
       </div>
 
-      {/* Legend row */}
-      <div className="flex gap-3 mt-2 flex-wrap">
-        {zones.map(zone => (
-          <span key={zone.label} className="text-xs text-pulse-muted">
-            {zone.label === 'PEAK' ? '🟢' : zone.label === 'DIP' ? '🔴' : '🟣'} {zone.label}
-            <span className="ml-1">{zone.start}–{zone.end}h</span>
-          </span>
-        ))}
+      {/* Zone legend */}
+      <div className="flex gap-4 mt-2 flex-wrap">
+        <span className="text-xs text-pulse-muted">🟢 PEAK {windows.find(w => w.name === 'PEAK FOCUS')?.startHour}–{windows.find(w => w.name === 'PEAK FOCUS')?.endHour}h</span>
+        <span className="text-xs text-pulse-muted">🔴 DIP 13–15h</span>
+        <span className="text-xs text-pulse-muted">🟣 CREATIVE 16–18h</span>
       </div>
     </div>
   )
